@@ -13,8 +13,9 @@
 
 ## 기술 도입
 ### Redis
-[링크 추천 시스템에서 Redis 캐싱을 활용하는 이유](https://github.com/SWYP12-Team9/server/wiki/Redis-%EC%BA%90%EC%8B%B1%EC%9D%84-%EC%93%B0%EB%8A%94-%EC%9D%B4%EC%9C%A0%EC%99%80-%EC%9E%A5%EC%A0%90)
-[추천 시스템 Redis 캐싱 설계]()
+- [링크 추천 시스템에서 Redis 캐싱을 활용하는 이유](https://github.com/SWYP12-Team9/server/wiki/Redis-%EC%BA%90%EC%8B%B1%EC%9D%84-%EC%93%B0%EB%8A%94-%EC%9D%B4%EC%9C%A0%EC%99%80-%EC%9E%A5%EC%A0%90)
+
+- [링크 추천 시스템 Redis 캐싱 설계](https://github.com/SWYP12-Team9/server/wiki/%EC%B6%94%EC%B2%9C-%EC%8B%9C%EC%8A%A4%ED%85%9C-Redis-%EC%BA%90%EC%8B%B1-%EC%84%A4%EA%B3%84)
 
 ## 트러블 슈팅 & 리팩토링
 
