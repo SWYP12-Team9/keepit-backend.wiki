@@ -1,1 +1,21 @@
-Welcome to the server wiki!
+# Project Overview
+- 프로젝트 Overview 바로가기
+> 프로젝트 배경/목표/차별성
+- 레퍼런스 바로가기
+> 딸깍(앱)
+
+# 기술 스택
+
+# 아키텍처
+
+# ERD
+[ERD 바로가기](https://www.erdcloud.com/d/Y39yvX9vJA3CdeYhv)
+
+# 기술 도입
+[링크 추천 시스템에서 Redis 캐싱을 활용하는 이유](https://github.com/SWYP12-Team9/server/wiki/Redis-%EC%BA%90%EC%8B%B1%EC%9D%84-%EC%93%B0%EB%8A%94-%EC%9D%B4%EC%9C%A0%EC%99%80-%EC%9E%A5%EC%A0%90)
+
+# 트러블 슈팅 & 리팩토링
+
+# 프로젝트 진행하면서 학습한 내용
+
+# 블로그 포스팅
