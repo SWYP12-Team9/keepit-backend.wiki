@@ -12,6 +12,7 @@
 [ERD 바로가기](https://www.erdcloud.com/d/Y39yvX9vJA3CdeYhv)
 
 ## 기술 도입
+### Redis
 [링크 추천 시스템에서 Redis 캐싱을 활용하는 이유](https://github.com/SWYP12-Team9/server/wiki/Redis-%EC%BA%90%EC%8B%B1%EC%9D%84-%EC%93%B0%EB%8A%94-%EC%9D%B4%EC%9C%A0%EC%99%80-%EC%9E%A5%EC%A0%90)
 
 ## 트러블 슈팅 & 리팩토링
