@@ -17,6 +17,8 @@
 
 - [링크 추천 시스템 Redis 캐싱 설계](https://github.com/SWYP12-Team9/server/wiki/%EC%B6%94%EC%B2%9C-%EC%8B%9C%EC%8A%A4%ED%85%9C-Redis-%EC%BA%90%EC%8B%B1-%EC%84%A4%EA%B3%84)
 
+- [추천 시스템 캐싱 전략 분석](https://github.com/SWYP12-Team9/keepit-backend/wiki/%EC%B6%94%EC%B2%9C-%EC%8B%9C%EC%8A%A4%ED%85%9C-%EC%BA%90%EC%8B%B1-%EC%A0%84%EB%9E%B5-%EB%B6%84%EC%84%9D)
+
 ## 트러블 슈팅 & 리팩토링
 
 ## 프로젝트 진행하면서 학습한 내용
