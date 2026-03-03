@@ -10,7 +10,7 @@
 기존에는 `application-local.yaml`과 `application-dev.yaml` 파일에 로그 설정이 흩어져 있었다.
 
 - **문제점:** 설정 파일이 많아질수록 로그 패턴이나 레벨을 일관되게 수정하기 어렵고 중복 설정이 발생한다.
-- **해결책:** 모든 로그 관련 설정을 `logback-spring.xml` 하나로 모으는 **설정 일원화(Single Source of Truth)**를 통해 관리 효율을 극대화했다.
+- **해결책:** 모든 로그 관련 설정을 `logback-spring.xml` 하나로 모으는 설정 일원화(Single Source of Truth)를 통해 관리 효율을 극대화했다.
 
 ---
 
