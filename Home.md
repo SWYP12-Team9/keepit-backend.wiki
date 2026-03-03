@@ -21,6 +21,8 @@
 
 ### Elasticsearch
 
+- [Elasticsearch 도입 이유 및 장점](https://github.com/SWYP12-Team9/keepit-backend/wiki/Elasticsearch(Vector-Search)%EB%A5%BC-%EB%8F%84%EC%9E%85-%EC%9D%B4%EC%9C%A0-%EB%B0%8F-%EC%9E%A5%EC%A0%90)
+
 
 
 ## 트러블 슈팅 & 리팩토링
