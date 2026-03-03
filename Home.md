@@ -31,6 +31,9 @@
 
 ## 트러블 슈팅 & 리팩토링
 
+- [Spring Boot에서 효율적으로 로그를 관리하는 방법 (Logback 전략)](https://github.com/SWYP12-Team9/keepit-backend/wiki/Spring-Boot%EC%97%90%EC%84%9C-%ED%9A%A8%EC%9C%A8%EC%A0%81%EC%9C%BC%EB%A1%9C-%EB%A1%9C%EA%B7%B8%EB%A5%BC-%EA%B4%80%EB%A6%AC%ED%95%98%EB%8A%94-%EB%B0%A9%EB%B2%95-(Logback-%EC%A0%84%EB%9E%B5)
+
+
 ## 프로젝트 진행하면서 학습한 내용
 
 ## 블로그 포스팅
