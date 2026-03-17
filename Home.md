@@ -35,6 +35,8 @@
 
 - [스크래핑 서버 비동기(Async) 전환 및 브라우저 풀(Browser Pool) 도입을 통한 스크래핑 성능 최적화](https://github.com/SWYP12-Team9/keepit-backend/wiki/%EC%8A%A4%ED%81%AC%EB%9E%98%ED%95%91-%EC%84%9C%EB%B2%84-%EB%B9%84%EB%8F%99%EA%B8%B0(Async)-%EC%A0%84%ED%99%98-%EB%B0%8F-%EB%B8%8C%EB%9D%BC%EC%9A%B0%EC%A0%80-%ED%92%80(Browser-Pool)-%EB%8F%84%EC%9E%85%EC%9D%84-%ED%86%B5%ED%95%9C-%EC%8A%A4%ED%81%AC%EB%9E%98%ED%95%91-%EC%84%B1%EB%8A%A5-%EC%B5%9C%EC%A0%81%ED%99%94)
 
+- [추천 시스템 Redis 캐싱 리팩터링](https://github.com/SWYP12-Team9/keepit-backend/wiki/Redis-%EC%BA%90%EC%8B%B1%EC%9D%84-%ED%99%9C%EC%9A%A9%ED%95%9C-%EC%B6%94%EC%B2%9C-%EC%8B%9C%EC%8A%A4%ED%85%9C-%EB%A6%AC%ED%8C%A9%ED%84%B0%EB%A7%81)
+
 ## 프로젝트 진행하면서 학습한 내용
 
 ## 블로그 포스팅
