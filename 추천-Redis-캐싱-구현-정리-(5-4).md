@@ -1,6 +1,7 @@
 # 추천 Redis 캐싱 구현 정리
 
 브랜치: `feat/#107-recommendation-caching`
+RECOMMENDATION_CACHING_IMPLEMENTATION.md
 
 이 문서는 추천 API Redis 캐싱의 구상 단계, 최종 설계, 현재 코드 흐름, 캐시 무효화 정책, 검증 방법을 한곳에 정리한다. 기존에 분리되어 있던 캐싱 분석/설계/벤치마크 문서는 현재 코드와 맞지 않는 내용이 섞여 있어 이 파일로 통합했다.
 
