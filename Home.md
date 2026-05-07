@@ -37,7 +37,7 @@
 
 - [추천 시스템 Redis 캐싱 리팩터링](https://github.com/SWYP12-Team9/keepit-backend/wiki/Redis-%EC%BA%90%EC%8B%B1%EC%9D%84-%ED%99%9C%EC%9A%A9%ED%95%9C-%EC%B6%94%EC%B2%9C-%EC%8B%9C%EC%8A%A4%ED%85%9C-%EB%A6%AC%ED%8C%A9%ED%84%B0%EB%A7%81)
 
-- [캐싱 기능 적용된 추천 카테고리별 목록 조회 api 부하테스트 결과](https://github.com/SWYP12-Team9/keepit-backend/wiki/%EC%B6%94%EC%B2%9C-%EC%B9%B4%ED%85%8C%EA%B3%A0%EB%A6%AC-API-%EB%B6%80%ED%95%98%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC/_edit)
+- [캐싱 기능 적용된 추천 카테고리별 목록 조회 api 부하테스트 결과](https://github.com/SWYP12-Team9/keepit-backend/wiki/%EC%B6%94%EC%B2%9C-%EC%B9%B4%ED%85%8C%EA%B3%A0%EB%A6%AC-API-%EB%B6%80%ED%95%98%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC)
 
 ## 프로젝트 진행하면서 학습한 내용
 
