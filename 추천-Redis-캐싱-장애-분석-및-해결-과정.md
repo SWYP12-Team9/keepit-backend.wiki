@@ -302,6 +302,175 @@ Set<Long> myLinkIds = userId != null
 
 이렇게 하면 Redis가 `Integer`, `Long`, `String` 중 어떤 형태로 숫자 ID를 복원해도 DB 조회 전에는 `Long`으로 통일된다.
 
+### 6.1 운영 Redis에서 확인된 typed JSON wrapper 문제
+
+추가 운영 확인 과정에서 `categoryRecommendationIds::경제 시사` 키가 빈 리스트가 아니라 다음과 같은 형태로 저장되어 있음을 확인했다.
+
+```text
+categoryRecommendationIds::경제 시사
+= [["java.lang.Long",108], ["java.lang.Long",75], ["java.lang.Long",58], ...]
+```
+
+즉 캐시 자체는 비어 있지 않았고, 추천 후보 UserLink ID도 충분히 존재했다.
+
+하지만 인증 없이 API를 호출해도 응답은 비어 있었다.
+
+```json
+{
+  "contents": [],
+  "nextCursor": null,
+  "hasNext": false
+}
+```
+
+이로 인해 원인을 다음처럼 좁힐 수 있었다.
+
+```text
+1. 로그인 사용자 필터링 문제 아님
+   - 인증 없이 호출해도 빈 배열이었기 때문
+
+2. Redis 빈 캐시 문제 아님
+   - categoryRecommendationIds 값에 후보 ID가 존재했기 때문
+
+3. Redis 역직렬화 결과를 Long ID로 정규화하지 못하는 문제 가능성이 높음
+   - Redis 값이 단순 [108, 75]가 아니라 [["java.lang.Long", 108], ...] 형태였기 때문
+```
+
+기존 `toLong()`은 `Long`, `Number`, `String` 정도만 처리했다. 따라서 Redis에서 꺼낸 원소가 다음처럼 역직렬화되면 정상 변환하지 못할 수 있었다.
+
+```java
+List.of("java.lang.Long", 108)
+```
+
+이 경우 `normalizeIds()` 이후 후보 ID가 사라지고, 결과적으로 API 응답이 빈 배열이 될 수 있다.
+
+해결은 typed JSON wrapper 형태를 처리하는 것이다.
+
+```java
+if (value instanceof List<?> list && isTypedValueWrapper(list.get(0), list.size())) {
+    return toLong(list.get(1));
+}
+if (value.getClass().isArray() && isTypedValueWrapper(Array.get(value, 0), Array.getLength(value))) {
+    return toLong(Array.get(value, 1));
+}
+```
+
+단, 길이가 2인 모든 `List`/배열을 typed wrapper로 간주하면 안 된다.
+
+예를 들어 일반 값이 다음처럼 들어왔을 때:
+
+```json
+[1, 2]
+```
+
+이를 typed wrapper로 오해하면 `2L`로 변환하는 오동작이 발생할 수 있다.
+
+따라서 첫 번째 원소가 타입 마커 문자열인 경우에만 typed wrapper로 간주하도록 조건을 좁혔다.
+
+```java
+private boolean isTypedValueWrapper(Object typeMarker, int size) {
+    return size == 2
+            && typeMarker instanceof String marker
+            && marker.startsWith("java.");
+}
+```
+
+이렇게 하면 다음 변환만 허용된다.
+
+```text
+["java.lang.Long", 108] → 108L
+```
+
+반면 일반 배열/리스트는 typed wrapper로 오해하지 않는다.
+
+```text
+[1, 2] → typed wrapper 아님
+```
+
+### 6.2 운영 로그로 확인한 Spring Cache 역직렬화 실패
+
+typed JSON wrapper 보정 코드를 배포한 뒤에도 운영 환경에서 다음 증상이 다시 확인됐다.
+
+```text
+관리자 전체 색인 직후 카테고리별 추천 링크는 정상 노출됨
+다른 카테고리로 이동했다가 기존 카테고리로 돌아오면 다시 빈 배열 응답
+```
+
+이때 운영 서버 로그에는 다음 에러가 반복적으로 찍혔다.
+
+```text
+카테고리 추천 캐시 조회 실패:
+Could not read JSON:
+Unexpected token (START_ARRAY), expected VALUE_STRING:
+need String, Number of Boolean value that contains type id
+(for subtype of java.lang.Object)
+```
+
+같은 시간대에 관리자 전체 색인은 정상 완료됐다.
+
+```text
+총 251 개의 UserLink를 Elasticsearch에 인덱싱 완료
+```
+
+또한 일부 요청에서는 캐시 후보 ID 수가 정상적으로 조회됐다.
+
+```text
+[카테고리 추천] 캐시 조회 결과: 246개
+```
+
+이 로그를 통해 문제를 더 정확히 좁힐 수 있었다.
+
+```text
+1. Elasticsearch 색인 실패가 아님
+   - 관리자 전체 색인 완료 로그가 존재함
+
+2. Redis에 후보 ID가 없는 문제가 아님
+   - categoryRecommendationIds 캐시에 246개 수준의 후보가 존재함
+
+3. normalizeIds() 내부 변환 실패만의 문제가 아님
+   - Spring Cache가 Redis 값을 읽어 자바 객체로 반환하기 전에 JSON 역직렬화 예외가 발생함
+```
+
+즉 기존 보정 로직은 다음 단계에서만 동작할 수 있다.
+
+```java
+List<?> rawCategoryUserLinkIds =
+        cacheService.getCategoryRecommendationUserLinkIds(processedCategory);
+
+List<Long> categoryUserLinkIds = normalizeIds(rawCategoryUserLinkIds);
+```
+
+하지만 운영 로그의 에러는 `getCategoryRecommendationUserLinkIds()` 호출 내부에서 발생했다.
+따라서 `normalizeIds()`까지 도달하지 못하고 catch 블록으로 빠지는 상황이었다.
+
+문제의 핵심은 `categoryRecommendationIds`처럼 단순한 `List<Long>` ID 목록 캐시에도
+`GenericJackson2JsonRedisSerializer`가 적용되면서 Jackson 타입 메타데이터가 Redis 값에 섞인 것이다.
+
+운영 Redis에서 확인한 값은 다음과 같았다.
+
+```text
+categoryRecommendationIds::경제 시사
+= [["java.lang.Long",108], ["java.lang.Long",75], ["java.lang.Long",58], ...]
+```
+
+이 형태는 사람이 보기에는 JSON 배열이지만, Spring Cache가 `Object` 타입으로 역직렬화할 때
+타입 ID 위치를 기대한 구조와 실제 구조가 어긋나면 다음 에러가 발생할 수 있다.
+
+```text
+Unexpected token (START_ARRAY), expected VALUE_STRING
+```
+
+결론적으로 이 단계의 문제는 "Redis에서 꺼낸 ID를 Long으로 바꾸지 못함"보다 앞선 문제였다.
+
+```text
+Redis bytes
+→ Redis value serializer 역직렬화 실패
+→ cacheService 메서드가 값을 반환하지 못함
+→ normalizeIds() 실행 불가
+→ fallback 경로로 이동
+→ 빈 배열 응답
+```
+
 ---
 
 ## 7. 기존 Redis 키 삭제가 필요한 이유
@@ -493,6 +662,28 @@ userLinkIds
 Redis cache hit 시 숫자 ID가 Integer/String 등으로 복원되어도 DB 조회 전 Long으로 통일됨
 ```
 
+운영 Redis에서 실제로 확인된 typed JSON wrapper 형태도 처리한다.
+
+```text
+["java.lang.Long", 108] → 108L
+```
+
+단, 길이가 2인 모든 리스트/배열을 typed wrapper로 보지 않고, 첫 번째 원소가 `java.`로 시작하는 타입 마커 문자열인 경우에만 두 번째 값을 ID로 해석한다.
+
+```java
+private boolean isTypedValueWrapper(Object typeMarker, int size) {
+    return size == 2
+            && typeMarker instanceof String marker
+            && marker.startsWith("java.");
+}
+```
+
+이 조건을 둔 이유는 일반 리스트/배열 값을 잘못 변환하는 것을 막기 위해서다.
+
+```text
+[1, 2] 같은 일반 값이 들어왔을 때 2L로 오변환하지 않음
+```
+
 ### 10.2 빈 카테고리 추천 결과 캐시 방지
 
 카테고리 추천 후보가 빈 리스트면 Redis에 저장하지 않는다.
@@ -502,6 +693,79 @@ Redis cache hit 시 숫자 ID가 Integer/String 등으로 복원되어도 DB 조
 ```text
 색인 전 조회, 일시적 ES 0건, 장애 fallback 등으로 생성된 빈 결과가 30분 동안 고정되는 문제 방지
 ```
+
+### 10.3 ID 목록 캐시 serializer 분리
+
+운영 로그에서 확인된 역직렬화 실패는 `normalizeIds()` 이전 단계에서 발생했다.
+따라서 ID 정규화 로직만으로는 완전히 해결할 수 없었다.
+
+해결을 위해 캐시 값의 성격에 따라 Redis value serializer를 분리했다.
+
+```text
+popularLinks 및 기본 캐시
+→ 기존 GenericJackson2JsonRedisSerializer 유지
+
+categoryRecommendationIds, userLinkIds
+→ JdkSerializationRedisSerializer 적용
+```
+
+`categoryRecommendationIds`, `userLinkIds`는 외부 시스템과 공유하는 JSON 문서가 아니라
+백엔드 내부에서만 사용하는 단순 ID 목록 캐시다.
+
+```java
+List<Long>
+```
+
+따라서 Jackson 타입 메타데이터가 필요한 복잡한 DTO 캐시가 아니며,
+Java 애플리케이션이 저장한 `List<Long>`을 다시 Java 애플리케이션이 읽는 용도에 가깝다.
+
+이 경우 JDK serializer를 사용하면 다음 장점이 있다.
+
+```text
+1. Jackson default typing/type id 해석 문제를 피할 수 있음
+2. [["java.lang.Long", 108], ...] 같은 typed JSON wrapper가 생성되지 않음
+3. 캐시 hit 시 List<Long> 복원이 더 단순하고 일관적임
+4. 추천 응답 DTO 캐시와 ID 목록 캐시의 직렬화 정책을 분리할 수 있음
+```
+
+반면 단점도 있다.
+
+```text
+1. Redis CLI에서 GET 했을 때 사람이 읽기 어려운 바이너리 값으로 보임
+2. Java 이외의 서비스가 해당 캐시 값을 직접 읽기 어렵다
+```
+
+현재 추천 ID 캐시는 백엔드 내부 성능 최적화용 임시 데이터이므로 이 단점은 허용 가능하다고 판단했다.
+
+적용한 설정 방향:
+
+```java
+RedisSerializationContext.SerializationPair<Object> jsonValueSerializer =
+        RedisSerializationContext.SerializationPair.fromSerializer(serializer);
+RedisSerializationContext.SerializationPair<Object> jdkValueSerializer =
+        RedisSerializationContext.SerializationPair.fromSerializer(new JdkSerializationRedisSerializer());
+
+RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
+        .serializeValuesWith(jsonValueSerializer);
+
+cacheConfigurations.put("categoryRecommendationIds", defaultConfig.entryTtl(Duration.ofMinutes(30))
+        .serializeValuesWith(jdkValueSerializer));
+cacheConfigurations.put("userLinkIds", defaultConfig.entryTtl(Duration.ofMinutes(10))
+        .serializeValuesWith(jdkValueSerializer));
+```
+
+주의할 점은 기존 Redis에 남아 있는 값이다.
+
+serializer를 JDK 방식으로 바꿔도 Redis에 이미 JSON serializer로 저장된 기존 값은 자동 변환되지 않는다.
+따라서 이 변경 배포 후에는 기존 추천 ID 캐시를 한 번 삭제해야 한다.
+
+```redis
+EVAL "for _,p in ipairs(ARGV) do for _,k in ipairs(redis.call('keys', p)) do redis.call('del', k) end end" 0 "categoryRecommendationIds*" "userLinkIds*"
+```
+
+이 삭제는 원본 데이터 삭제가 아니다.
+Redis 추천 캐시는 Elasticsearch/DB 결과를 빠르게 재사용하기 위한 임시 데이터이므로,
+삭제 후 다음 요청 또는 관리자 전체 색인을 통해 다시 생성된다.
 
 ---
 
@@ -578,4 +842,3 @@ public void indexAllLinks() {
 ```
 
 이렇게 하면 색인 가능한 링크가 없더라도 오래된 카테고리 추천 캐시는 제거된다.
-
