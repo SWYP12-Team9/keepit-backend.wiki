@@ -272,3 +272,283 @@ RPS: 25.93 -> 171.43 (+561.1%)
 따라서 `categoryRecommendationIds` 캐싱은 추천 카테고리 API의 반복 조회 성능을 유의미하게 개선했다.
 
 추가로 원격 Redis 캐시를 테스트 전에 명령으로 비울 수 있는 SSH 권한이 준비되면, 순수 cold cache와 warm cache를 더 명확히 분리한 재측정이 가능하다. 다만 이번 측정에서도 캐싱 적용 전 대비 warm cache 성능 개선 폭은 충분히 확인됐다.
+
+---
+
+## 11. Redis serializer 수정 후 추가 부하테스트
+
+추천 ID 목록 캐시의 Redis 역직렬화 오류를 수정한 뒤, 동일 API에 대해 추가 부하테스트를 수행했다.
+
+이번 추가 측정의 목적은 두 가지였다.
+
+```text
+1. 기존 성능 측정 스크립트에서 HTTP 오류율과 응답시간이 안정적인지 확인
+2. 새 회귀 검증 스크립트에서 "카테고리 이동 후 재조회 시 빈 배열" 문제가 재발하는지 확인
+```
+
+추가 측정 대상 스크립트:
+
+```text
+k6-scripts/recommendation-category-benchmark.js
+k6-scripts/recommendation-category-cache-regression.js
+```
+
+측정 대상 API:
+
+```text
+GET /api/v1/recommendations?category={category}&size=10
+```
+
+인증 여부:
+
+```text
+USE_AUTH=false
+```
+
+처음에는 `USE_AUTH=true`로 실행했으나 로그인 setup 단계에서 다음 응답을 받아 실패했다.
+
+```text
+POST /api/v1/auth/login
+401 ATH001 인증이 필요합니다
+```
+
+따라서 추천 API 자체의 성능 및 응답 검증을 위해 인증 없이 측정했다.
+
+### 11.1 기존 성능 측정 결과
+
+실행 스크립트:
+
+```text
+k6-scripts/recommendation-category-benchmark.js
+```
+
+실행 조건:
+
+| 항목 | 값 |
+|---|---:|
+| VUs | 20 |
+| steady duration | 60s |
+| ramp-up | 15s |
+| ramp-down | 10s |
+| 인증 | false |
+| 워밍업 | 8개 카테고리 1회 |
+
+측정 결과:
+
+| 항목 | 값 |
+|---|---:|
+| 요청 수 | 1,855 |
+| 실패율 | 0.00% |
+| checks 성공률 | 100.00% |
+| avg | 788.32ms |
+| p50 | 800.77ms |
+| p90 | 990.23ms |
+| p95 | 1.08s |
+| max | 6.21s |
+
+원본 k6 요약:
+
+```text
+http_reqs: 1,855
+http_req_failed: 0.00%
+
+rec_category_duration_ms:
+  avg: 788.94ms
+  min: 132.35ms
+  med: 801.07ms
+  max: 6.21s
+  p90: 989.57ms
+  p95: 1.07s
+```
+
+이 결과만 보면 HTTP 오류 없이 API가 안정적으로 응답했다.
+
+다만 기존 `recommendation-category-benchmark.js`는 `data.contents` 필드가 존재하는지만 확인한다.
+
+```javascript
+JSON.parse(r.body)?.data?.contents !== undefined
+```
+
+따라서 다음 응답도 성공으로 처리된다.
+
+```json
+{
+  "status": 200,
+  "message": "요청 성공",
+  "data": {
+    "contents": [],
+    "nextCursor": null,
+    "hasNext": false
+  }
+}
+```
+
+즉 기존 성능 측정 스크립트는 응답시간과 HTTP 실패율 확인에는 사용할 수 있지만,
+추천 링크가 실제로 반환됐는지까지 검증하기에는 부족하다.
+
+### 11.2 카테고리 캐시 회귀 검증 결과
+
+기존 스크립트의 한계를 보완하기 위해 별도 회귀 검증 스크립트를 추가했다.
+
+실행 스크립트:
+
+```text
+k6-scripts/recommendation-category-cache-regression.js
+```
+
+검증 흐름:
+
+```text
+경제/시사 조회
+→ 다른 카테고리 조회
+→ 경제/시사 재조회
+```
+
+이 흐름은 실제 장애 증상이었던 다음 패턴을 검증하기 위한 것이다.
+
+```text
+첫 카테고리 조회는 정상
+다른 카테고리 이동
+기존 카테고리로 돌아오면 빈 배열 반환
+```
+
+실행 조건:
+
+| 항목 | 값 |
+|---|---:|
+| VUs | 10 |
+| steady duration | 60s |
+| ramp-up | 10s |
+| ramp-down | 10s |
+| 인증 | false |
+| PRIMARY_CATEGORY | 경제/시사 |
+| ALT_CATEGORIES | 뷰티/패션, 요리/식품, 운동/건강, 인문/지식 |
+| EXPECT_NON_EMPTY | true |
+
+측정 결과:
+
+| 항목 | 값 |
+|---|---:|
+| 요청 수 | 1,575 |
+| HTTP 실패율 | 0.00% |
+| p95 | 629.71ms |
+| empty responses | 1,575 |
+| invalid responses | 1,575 |
+| non-empty rate | 0.00% |
+
+원본 k6 요약:
+
+```text
+http_reqs: 1,575
+http_req_failed: 0.00%
+
+rec_cache_regression_duration_ms:
+  avg: 451.65ms
+  min: 121.65ms
+  med: 410.02ms
+  max: 5.93s
+  p90: 563.22ms
+  p95: 629.71ms
+
+rec_cache_regression_empty_responses: 1,575
+rec_cache_regression_invalid_responses: 1,575
+rec_cache_regression_non_empty_rate: 0.00%
+```
+
+실패한 check:
+
+```text
+primary_first: contents non-empty
+  0% — ✓ 0 / ✗ 525
+
+alternate: contents non-empty
+  0% — ✓ 0 / ✗ 525
+
+primary_return: contents non-empty
+  0% — ✓ 0 / ✗ 525
+```
+
+대표 응답:
+
+```json
+{
+  "status": 200,
+  "message": "요청 성공",
+  "data": {
+    "contents": [],
+    "nextCursor": null,
+    "hasNext": false
+  }
+}
+```
+
+### 11.3 추가 측정 해석
+
+기존 성능 측정에서는 HTTP 실패율이 `0.00%`였고 p95도 임계값인 `3s` 안에 들어왔다.
+따라서 API 서버가 부하를 받아 처리하는 과정 자체는 안정적이었다.
+
+하지만 회귀 검증 스크립트에서는 모든 요청이 빈 배열을 반환했다.
+
+중요한 점은 빈 배열이 `primary_return`에서만 발생한 것이 아니라는 점이다.
+
+```text
+primary_first: 빈 배열
+alternate: 빈 배열
+primary_return: 빈 배열
+```
+
+따라서 이 결과는 "카테고리 이동 후 재조회 시 캐시가 깨지는 문제"라기보다,
+추가 측정 당시 테스트 대상 환경에서 추천 API가 첫 조회부터 추천 콘텐츠를 반환하지 못한 상태였다고 해석하는 것이 더 타당하다.
+
+가능성이 높은 원인은 다음과 같다.
+
+```text
+1. 테스트 대상 환경의 Elasticsearch 추천 색인이 비어 있거나 최신 상태가 아님
+2. 테스트 대상 환경의 Redis 추천 캐시가 빈 결과 또는 오래된 값으로 남아 있음
+3. 테스트 대상 BASE_URL이 기대한 운영/개발 환경과 다름
+4. 해당 환경에서 카테고리별 추천 후보는 있으나 응답 생성 단계에서 모두 제외됨
+```
+
+이번 회귀 검증 결과만으로 Redis serializer 수정이 실패했다고 단정하기는 어렵다.
+그 이유는 첫 조회부터 빈 배열이었기 때문이다.
+serializer 문제가 재조회 시점의 cache hit에서만 나타난다면 보통 다음 패턴이 더 자연스럽다.
+
+```text
+primary_first: 정상
+alternate: 정상 또는 빈 결과
+primary_return: 빈 배열
+```
+
+반면 이번 측정은 모든 단계가 빈 배열이었다.
+
+### 11.4 다음 검증 순서
+
+회귀 검증 부하테스트를 다시 수행하기 전에 테스트 대상 환경의 데이터 상태를 먼저 맞춰야 한다.
+
+권장 순서:
+
+```text
+1. BASE_URL이 의도한 환경인지 확인
+2. 관리자 전체 색인 실행
+3. Redis 추천 ID 캐시 삭제
+   - categoryRecommendationIds*
+   - userLinkIds*
+4. 단건 API 조회로 경제/시사 contents가 비어 있지 않은지 확인
+5. recommendation-category-cache-regression.js 재실행
+6. 서버 로그에서 Redis 역직렬화 에러가 재발하지 않는지 확인
+```
+
+Redis 캐시 삭제 예시:
+
+```redis
+EVAL "for _,p in ipairs(ARGV) do for _,k in ipairs(redis.call('keys', p)) do redis.call('del', k) end end" 0 "categoryRecommendationIds*" "userLinkIds*"
+```
+
+단건 확인 예시:
+
+```bash
+curl "$BASE_URL/api/v1/recommendations?category=%EA%B2%BD%EC%A0%9C%2F%EC%8B%9C%EC%82%AC&size=10"
+```
+
+단건 조회에서 `contents`가 비어 있지 않은 것을 확인한 뒤 회귀 검증을 실행해야,
+부하테스트 실패 원인을 캐시 재조회 문제로 해석할 수 있다.
