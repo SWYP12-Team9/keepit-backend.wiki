@@ -41,6 +41,8 @@
 
 - [캐싱 기능 적용 후 추천 카테고리별 목록 조회 api 부하테스트 결과](https://github.com/SWYP12-Team9/keepit-backend/wiki/%EC%B6%94%EC%B2%9C-%EC%B9%B4%ED%85%8C%EA%B3%A0%EB%A6%AC%EB%B3%84-%EC%A1%B0%ED%9A%8C-API-%EC%BA%90%EC%8B%B1-%EC%A0%81%EC%9A%A9-%ED%9B%84-%EB%B6%80%ED%95%98%ED%85%8C%EC%8A%A4%ED%8A%B8-%EA%B2%B0%EA%B3%BC)
 
+- [추천 Redis 캐싱 장애 분석 및 해결 과정](https://github.com/SWYP12-Team9/keepit-backend/wiki/%EC%B6%94%EC%B2%9C-Redis-%EC%BA%90%EC%8B%B1-%EC%9E%A5%EC%95%A0-%EB%B6%84%EC%84%9D-%EB%B0%8F-%ED%95%B4%EA%B2%B0-%EA%B3%BC%EC%A0%95)
+
 ## 프로젝트 진행하면서 학습한 내용
 
 ## 블로그 포스팅
