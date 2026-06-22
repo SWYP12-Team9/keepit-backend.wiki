@@ -21,7 +21,7 @@
 
 ### Elasticsearch
 
-- [Elasticsearch 도입 이유 및 장점](https://github.com/SWYP12-Team9/keepit-backend/wiki/Elasticsearch(Vector-Search)%EB%A5%BC-%EB%8F%84%EC%9E%85-%EC%9D%B4%EC%9C%A0-%EB%B0%8F-%EC%9E%A5%EC%A0%90)
+- [Elasticsearch 도입 이유 및 장점](https://github.com/SWYP12-Team9/keepit-backend/wiki/Elasticsearch(Vector-Search)-%EB%8F%84%EC%9E%85-%EC%9D%B4%EC%9C%A0-%EB%B0%8F-%EC%9E%A5%EC%A0%90)
 
 - [Elasticsearch 기반 시맨틱 추천 시스템 설계 및 데이터 색인 전략](https://github.com/SWYP12-Team9/keepit-backend/wiki/Elasticsearch-%EA%B8%B0%EB%B0%98-%EC%8B%9C%EB%A7%A8%ED%8B%B1-%EC%B6%94%EC%B2%9C-%EC%8B%9C%EC%8A%A4%ED%85%9C-%EC%84%A4%EA%B3%84-%EB%B0%8F-%EB%8D%B0%EC%9D%B4%ED%84%B0-%EC%83%89%EC%9D%B8-%EC%A0%84%EB%9E%B5)
 
