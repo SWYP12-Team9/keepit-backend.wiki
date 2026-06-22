@@ -1,4 +1,4 @@
-# 추천 카테고리 API 부하테스트 결과
+# 추천 카테고리 API 부하테스트 설계
 RECOMMENDATION_CACHE_BENCHMARK_RESULT.md
 작성일: 2026-04-30
 
